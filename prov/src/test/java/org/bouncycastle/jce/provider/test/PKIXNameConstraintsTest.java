@@ -270,6 +270,7 @@ public class PKIXNameConstraintsTest
         testQuotedLocalPartEmailBypass();
         testSmtpUTF8MailboxEmailConstraints();
         testEmptyLabelRefused();
+        testWildcardURIHostRefused();
         testWildcardExcludedDNS();
         testPermittedIPRangesBounded();
 
@@ -480,6 +481,37 @@ public class PKIXNameConstraintsTest
         // nothing is refused where no constraint of that type is in force.
         isTrue("an empty label is immaterial with no dNSName constraint",
             !isExcluded(emailName("bank.com"), dnsName("example.com..")));
+    }
+
+    /**
+     * The host of a uniformResourceIdentifier has to be a fully qualified domain name where a URI
+     * constraint is in force (RFC 5280 sec. 4.2.1.10), and a wildcard is not part of one.
+     */
+    private void testWildcardURIHostRefused() throws Exception
+    {
+        String[] uris = new String[]
+        {
+            "https://*.forbidden.example/path",
+            "https://*.forbidden.example:8443/path",
+            "https://user@*.forbidden.example",
+            "https://w*.forbidden.example/",
+            "https://*/",
+        };
+        for (int i = 0; i != uris.length; i++)
+        {
+            GeneralName name = uriName(uris[i]);
+            isTrue("excluded host: " + uris[i], isExcluded(uriName("forbidden.example"), name));
+            isTrue("excluded domain: " + uris[i], isExcluded(uriName(".forbidden.example"), name));
+            isTrue("permitted domain: " + uris[i], !isPermitted(uriName(".forbidden.example"), name));
+
+            // nothing is refused where no constraint of that type is in force.
+            isTrue("no URI constraint: " + uris[i], !isExcluded(dnsName("forbidden.example"), name));
+        }
+
+        // only the host is checked: '*' is legal in the userinfo, path and query.
+        GeneralName star = uriName("https://a*b@host.example/*?q=*");
+        isTrue("'*' outside the host must not be refused", !isExcluded(uriName("forbidden.example"), star));
+        isTrue("'*' outside the host must still be permitted", isPermitted(uriName("host.example"), star));
     }
 
     /**

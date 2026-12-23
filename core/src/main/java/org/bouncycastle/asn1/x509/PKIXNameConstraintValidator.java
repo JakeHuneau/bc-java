@@ -1886,6 +1886,22 @@ public class PKIXNameConstraintValidator
         }
     }
 
+    /**
+     * The host of a tested uniformResourceIdentifier must be a fully qualified domain name where a URI
+     * constraint is in force (RFC 5280 sec. 4.2.1.10). A wildcard is not part of one: unlike a dNSName, a
+     * URI names a single host, so "*.example.com" is refused rather than compared.
+     */
+    private static void checkURIHost(String host)
+        throws NameConstraintValidatorException
+    {
+        checkNoEmptyLabel(host, "URI host");
+
+        if (host.indexOf('*') >= 0)
+        {
+            throw new NameConstraintValidatorException("URI host has a wildcard.");
+        }
+    }
+
     private static void checkExcludedURI(Set excluded, String uri)
         throws NameConstraintValidatorException
     {
@@ -1894,7 +1910,7 @@ public class PKIXNameConstraintValidator
             return;
         }
 
-        checkNoEmptyLabel(extractHostFromURL(uri), "URI host");
+        checkURIHost(extractHostFromURL(uri));
 
         if (isURIConstrained(excluded, uri))
         {
@@ -2051,7 +2067,7 @@ public class PKIXNameConstraintValidator
             return;
         }
 
-        checkNoEmptyLabel(extractHostFromURL(uri), "URI host");
+        checkURIHost(extractHostFromURL(uri));
 
         if (!isURIConstrained(permitted, uri))
         {
